@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useToast } from '../context/ToastContext'
 import { Edit2, Trash2, Plus, Phone, Calendar, Clock, Copy, Check, MessageCircle, CalendarPlus, Camera, X, Gift, Star } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
+import { pendientes, saldo, formatoMonto } from '../lib/deudas'
 import { etiquetaParentesco, parentescoCorto } from '../lib/parentesco'
 import { hoyVE } from '../lib/fecha'
 
@@ -31,7 +32,7 @@ const ESTADO_CFG = {
 export default function DetalleCliente() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { clientes, ingresos, citas, eliminarCliente, eliminarIngreso } = useApp()
+  const { clientes, ingresos, citas, deudas, eliminarCliente, eliminarIngreso } = useApp()
   const [confirmar, setConfirmar] = useState(false)
   const [confirmarIngreso, setConfirmarIngreso] = useState(null)
   const [eliminando, setEliminando] = useState(false)
@@ -140,6 +141,7 @@ export default function DetalleCliente() {
     .filter(c => c.cliente_id === id && c.fecha >= hoyStr && (c.estado === 'pendiente' || !c.estado))
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora||'').localeCompare(b.hora||''))[0] || null
 
+  const debeCliente = pendientes(deudas).filter(d => d.cliente_id === cliente.id)
   const digitos = (t) => (t || '').replace(/\D/g, '').replace(/^58(?=4)/, '0')
   const familia = cliente.telefono
     ? clientes.filter(c => c.id !== cliente.id && digitos(c.telefono) === digitos(cliente.telefono))
@@ -243,6 +245,25 @@ export default function DetalleCliente() {
             </div>
           </div>
         </div>
+
+        {/* Lo que debe */}
+        {debeCliente.length > 0 && (
+          <section className="glass-card" style={{ borderColor: 'rgba(248,113,113,0.30)' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-white text-[15px] font-bold">Debe</p>
+                <p className="text-white/55 text-xs truncate">
+                  {debeCliente.map(d => `${formatoMonto(saldo(d), d.moneda)} del ${d.fecha.split('-').reverse().slice(0, 2).join('/')}`).join(' · ')}
+                </p>
+              </div>
+              <button onClick={() => navigate(`/deudas?cliente=${id}`)}
+                      className="rounded-full px-4 min-h-[38px] text-sm font-bold flex-shrink-0"
+                      style={{ background: 'rgba(124,192,147,0.12)', color: '#9fd3ae', border: '1px solid rgba(124,192,147,0.28)' }}>
+                Cobrar
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Familia: otros clientes con el mismo número */}
         {familia.length > 0 && (

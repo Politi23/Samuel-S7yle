@@ -3,9 +3,10 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { useBcv } from '../hooks/useBcv'
 import { useNavigate } from 'react-router-dom'
-import { Users, Clock, Plus, ChevronRight, LogOut, UserPlus, CalendarDays, AlertTriangle, Search, X, BarChart2, CheckCircle2, Gift } from 'lucide-react'
+import { Users, Clock, Plus, ChevronRight, LogOut, UserPlus, CalendarDays, AlertTriangle, Search, X, BarChart2, CheckCircle2, Gift, HandCoins } from 'lucide-react'
 import { hoyVE, toFechaVE, ahoraVE } from '../lib/fecha'
 import Logo from '../components/Logo'
+import { porCliente, totalPendienteUsd } from '../lib/deudas'
 import SemanaIngresos from '../components/SemanaIngresos'
 import { cumpleanosProximos, cuandoCumple } from '../lib/cumpleanos'
 
@@ -21,7 +22,7 @@ function formatHora(hora) {
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 export default function Dashboard() {
-  const { clientes, ingresos, citas, egresos, agregarCita } = useApp()
+  const { clientes, ingresos, citas, egresos, deudas, agregarCita } = useApp()
   const { logout } = useAuth()
   const { data: bcv } = useBcv()
   const navigate = useNavigate()
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const mesStr = hoyStr.slice(0, 7)
   const anioStr = hoyStr.slice(0, 4)
   const tasaHoy = bcv?.eur ?? null
+  const porCobrar = { total: totalPendienteUsd(deudas, tasaHoy), clientes: porCliente(deudas, tasaHoy).length }
   const hoyDate = new Date(hoyStr + 'T12:00')
 
   const [vistaIngresos, setVistaIngresos] = useState('mes')
@@ -249,6 +251,24 @@ export default function Dashboard() {
             </button>
           </div>
         </section>
+
+        {/* ── Por cobrar ── */}
+        {porCobrar.clientes > 0 && (
+          <button onClick={() => navigate('/deudas')}
+                  className="glass-card w-full flex items-center gap-3 text-left active:opacity-80"
+                  style={{ borderColor: 'rgba(248,113,113,0.30)' }}>
+            <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                 style={{ background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.30)' }}>
+              <HandCoins size={18} className="text-red-300" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-white text-[15px] font-bold">Por cobrar</p>
+              <p className="text-white/55 text-xs">{porCobrar.clientes} {porCobrar.clientes === 1 ? 'cliente te debe' : 'clientes te deben'}</p>
+            </div>
+            <span className="text-red-300 text-lg font-extrabold flex-shrink-0">${porCobrar.total.toFixed(2)}</span>
+            <ChevronRight size={16} className="text-white/35 flex-shrink-0" />
+          </button>
+        )}
 
         {/* ── Esta semana ── */}
         <SemanaIngresos ingresos={ingresos} hoyStr={hoyStr} onVer={() => navigate('/ingresos')} />

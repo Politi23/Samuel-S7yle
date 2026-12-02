@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext'
 import { Save, Search, Plus, X } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { hoyVE } from '../lib/fecha'
+import { formatoMonto } from '../lib/deudas'
 
 const SERVICIOS = ['Corte de cabello','Corte + Barba','Cejas','Colorimetría','Pigmentación','Lavado','Otro']
 const METODOS   = ['Efectivo USD','Efectivo Bs','Transferencia bancaria','Zelle','PayPal','Pago Móvil','Binance / Cripto','Otro']
@@ -16,7 +17,7 @@ export default function NuevoIngreso() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { id: editId } = useParams()
-  const { clientes, ingresos, agregarIngreso, actualizarIngreso } = useApp()
+  const { clientes, ingresos, agregarIngreso, actualizarIngreso, agregarDeuda, deudasDisponible } = useApp()
   const { data: bcv } = useBcv()
   const clienteParam = searchParams.get('cliente') || ''
   const esEdicion = !!editId
@@ -36,6 +37,9 @@ export default function NuevoIngreso() {
   const [bsPersonalizado, setBsPersonalizado] = useState(false)
   const [montoBsCustom, setMontoBsCustom] = useState('')
   const [guardando, setGuardando] = useState(false)
+  // ¿Pagó? 'pagado' | 'parcial' (pagó una parte) | 'debe' (no pagó todavía)
+  const [estadoPago, setEstadoPago] = useState(() => searchParams.get('debe') ? 'debe' : 'pagado')
+  const [totalServicio, setTotalServicio] = useState('')
 
   // Segundo método de pago
   const [pago2Activo, setPago2Activo] = useState(false)
@@ -140,10 +144,12 @@ export default function NuevoIngreso() {
   }
 
   const guardar = async () => {
+    const debe = !esEdicion && estadoPago === 'debe'
+    const parcial = !esEdicion && estadoPago === 'parcial'
     const e = {}
     if (!form.cliente_id) e.cliente_id = 'Selecciona un cliente'
     if (!form.monto || monto1 <= 0) e.monto = 'Monto inválido'
-    if (pago2Activo && (!pago2.monto || monto2 <= 0)) e.monto2 = 'Monto del segundo método inválido'
+    if (!debe && pago2Activo && (!pago2.monto || monto2 <= 0)) e.monto2 = 'Monto del segundo método inválido'
     setErrores(e)
     if (Object.keys(e).length) return
 
@@ -175,9 +181,36 @@ export default function NuevoIngreso() {
       metodo_pago: metodoPagoFinal, notas: form.notas.trim(),
       tasa_bcv: involucraBS && tasaEur ? tasaEur : null
     }
+
+    // Pagó una parte: lo que falta (en la misma moneda del pago) queda como deuda
+    const restante = parcial ? Math.round((Number(totalServicio) - montoFinal) * 100) / 100 : 0
+    if (parcial && !(restante > 0)) {
+      setErrores(prev => ({ ...prev, total: `El total tiene que ser mayor que lo que pagó (${formatoMonto(montoFinal, monedaFinal)})` }))
+      return
+    }
+    const nombreCorto = form.cliente_nombre.split(' ')[0]
+    const volver = () => clienteParam ? navigate(`/clientes/${clienteParam}`) : navigate(debe || parcial ? '/deudas' : '/ingresos')
+
     setGuardando(true)
     try {
-      if (esEdicion) {
+      if (debe) {
+        await agregarDeuda({
+          cliente_id: form.cliente_id, cliente_nombre: form.cliente_nombre,
+          fecha: form.fecha, concepto, monto: monto1, moneda: form.moneda,
+          tasa_bcv: esBs && tasaEur ? tasaEur : null, notas: form.notas.trim(),
+        })
+        toast(`Anotado: ${nombreCorto} debe ${formatoMonto(monto1, form.moneda)}`, 'success')
+        volver()
+      } else if (parcial) {
+        await agregarIngreso(datos)
+        await agregarDeuda({
+          cliente_id: form.cliente_id, cliente_nombre: form.cliente_nombre,
+          fecha: form.fecha, concepto, monto: restante, moneda: monedaFinal,
+          tasa_bcv: monedaFinal === 'Bs' && tasaEur ? tasaEur : null, notas: 'Pagó una parte',
+        })
+        toast(`Cobro registrado · ${nombreCorto} quedó debiendo ${formatoMonto(restante, monedaFinal)}`, 'success')
+        volver()
+      } else if (esEdicion) {
         await actualizarIngreso(editId, datos)
         toast('Ingreso actualizado', 'success')
         navigate(-1)
@@ -275,21 +308,67 @@ export default function NuevoIngreso() {
             )}
           </div>
 
+          {/* ¿Pagó? */}
+          {!esEdicion && deudasDisponible && (
+            <div>
+              <span className="glass-label">¿Pagó?</span>
+              <div className="grid grid-cols-3 gap-1.5" role="radiogroup">
+                {[['pagado', 'Pagó'], ['parcial', 'Pagó una parte'], ['debe', 'Quedó debiendo']].map(([v, l]) => {
+                  const on = estadoPago === v
+                  return (
+                    <button key={v} type="button" role="radio" aria-checked={on}
+                            onClick={() => { setEstadoPago(v); setErrores({}); if (v === 'debe') desactivarPago2() }}
+                            className="rounded-[10px] min-h-[44px] px-1 text-[13px] font-bold leading-tight transition-colors duration-150"
+                            style={{
+                              background: on ? (v === 'pagado' ? 'rgba(201,162,74,0.20)' : 'rgba(248,113,113,0.14)') : 'rgba(255,244,222,0.04)',
+                              border: `1px solid ${on ? (v === 'pagado' ? 'rgba(201,162,74,0.55)' : 'rgba(248,113,113,0.40)') : 'var(--line)'}`,
+                              color: on ? (v === 'pagado' ? '#e2c98a' : '#fca5a5') : 'rgba(247,242,232,0.70)',
+                            }}>
+                      {l}
+                    </button>
+                  )
+                })}
+              </div>
+              {estadoPago === 'debe' && (
+                <p className="text-white/55 text-xs mt-1.5">No se suma a tus ingresos. Queda en "Por cobrar" hasta que te pague.</p>
+              )}
+            </div>
+          )}
+
+          {/* Pagó una parte: cuánto costaba en total */}
+          {!esEdicion && estadoPago === 'parcial' && (
+            <div>
+              <label className="glass-label">¿Cuánto costaba en total? * <span className="text-white/45 font-normal normal-case">({pago2Activo ? 'USD' : form.moneda})</span></label>
+              <input type="number" inputMode="decimal" step="0.01" min="0"
+                     className={`glass-input${errores.total ? ' error' : ''}`} placeholder="0.00"
+                     value={totalServicio} onChange={e => { setTotalServicio(e.target.value); setErrores(prev => ({ ...prev, total: '' })) }} />
+              {errores.total
+                ? <p className="text-red-400 text-xs mt-1">{errores.total}</p>
+                : <p className="text-white/55 text-xs mt-1.5">Abajo pones lo que pagó ahora; lo que falta queda en "Por cobrar".</p>}
+            </div>
+          )}
+
           {/* Método de pago 1 */}
+          {estadoPago !== 'debe' || esEdicion ? (
           <div>
             <label className="glass-label">{pago2Activo ? 'Primer método de pago' : 'Método de pago'}</label>
             <select className="glass-input" value={form.metodo_pago} onChange={e => setMetodo(e.target.value)}>
               {METODOS.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
+          ) : null}
 
           {/* Monto 1 */}
           <div>
-            <label className="glass-label">{pago2Activo ? 'Monto — primer método *' : 'Monto *'}</label>
+            <label className="glass-label">
+              {!esEdicion && estadoPago === 'debe' ? '¿Cuánto quedó debiendo? *'
+                : !esEdicion && estadoPago === 'parcial' ? (pago2Activo ? 'Pagó ahora — primer método *' : '¿Cuánto pagó ahora? *')
+                : pago2Activo ? 'Monto — primer método *' : 'Monto *'}
+            </label>
             <div className="flex gap-2">
               <div className="flex rounded-[12px] overflow-hidden flex-shrink-0" style={{border:'1px solid var(--line-strong)'}}>
                 {['USD','Bs'].map(m => {
-                  const bloqueado = soloUsd && m === 'Bs'
+                  const bloqueado = (esEdicion || estadoPago !== 'debe') && soloUsd && m === 'Bs'
                   return (
                     <button key={m} onClick={() => !bloqueado && setMoneda(m)}
                             className="px-4 py-3 text-sm font-bold transition-colors"
@@ -357,7 +436,7 @@ export default function NuevoIngreso() {
           </div>
 
           {/* Segundo método de pago */}
-          {pago2Activo ? (
+          {!esEdicion && estadoPago === 'debe' ? null : pago2Activo ? (
             <div className="space-y-3 rounded-2xl px-3 py-3" style={{background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.10)'}}>
               <div className="flex items-center justify-between">
                 <label className="glass-label mb-0">Segundo método de pago</label>
@@ -457,7 +536,9 @@ export default function NuevoIngreso() {
 
         <button onClick={guardar} disabled={guardando} className="glass-btn-primary" style={guardando ? {opacity:0.6} : {}}>
           <Save size={18} />
-          {guardando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Registrar ingreso'}
+          {guardando ? 'Guardando…' : esEdicion ? 'Guardar cambios'
+            : estadoPago === 'debe' ? 'Anotar deuda'
+            : estadoPago === 'parcial' ? 'Registrar pago y deuda' : 'Registrar ingreso'}
         </button>
       </div>
     </div>

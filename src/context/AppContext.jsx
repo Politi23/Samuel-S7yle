@@ -9,6 +9,9 @@ export function AppProvider({ children }) {
   const [ingresos,  setIngresos]  = useState([])
   const [citas,     setCitas]     = useState([])
   const [egresos,   setEgresos]   = useState([])
+  const [deudas,    setDeudas]    = useState([])
+  // false mientras no exista la tabla de deudas (falta correr SUPABASE_DEUDAS.sql)
+  const [deudasDisponible, setDeudasDisponible] = useState(false)
   const [loading,   setLoading]   = useState(true)
   const [error,     setError]     = useState(null)
   const [userId,    setUserId]    = useState(null)
@@ -24,11 +27,12 @@ export function AppProvider({ children }) {
       }
       if (!cancelled) setUserId(session.user.id)
       try {
-        const [resClientes, resIngresos, resCitas, resEgresos] = await Promise.all([
+        const [resClientes, resIngresos, resCitas, resEgresos, resDeudas] = await Promise.all([
           supabase.from('clientes').select('*').order('created_at', { ascending: false }).limit(5000),
           supabase.from('ingresos').select('*').order('created_at', { ascending: false }).limit(5000),
           supabase.from('citas').select('*').order('created_at',    { ascending: false }).limit(5000),
           supabase.from('egresos').select('*').order('created_at',  { ascending: false }).limit(5000),
+          supabase.from('deudas').select('*').order('fecha',        { ascending: false }).limit(5000),
         ])
 
         if (cancelled) return
@@ -42,6 +46,9 @@ export function AppProvider({ children }) {
         setIngresos(resIngresos.data || [])
         setCitas(resCitas.data       || [])
         setEgresos(resEgresos.data   || [])
+        // Las deudas son opcionales: si la tabla no existe todavía, la app sigue igual
+        setDeudas(resDeudas.error ? [] : (resDeudas.data || []))
+        setDeudasDisponible(!resDeudas.error)
       } catch (err) {
         if (!cancelled) {
           console.error('[Supabase] Error al cargar datos:', err.message)
@@ -65,6 +72,7 @@ export function AppProvider({ children }) {
         setIngresos([])
         setCitas([])
         setEgresos([])
+        setDeudas([])
         setLoading(false)
       }
     })
@@ -124,6 +132,42 @@ export function AppProvider({ children }) {
     setIngresos(prev => prev.filter(i => i.id !== id))
   }
 
+  // ── Deudas ─────────────────────────────────────────────────
+  const agregarDeuda = async (datos) => {
+    const { data, error } = await supabase.from('deudas').insert({ ...datos, user_id: userId }).select().single()
+    if (error) throw error
+    setDeudas(prev => [data, ...prev])
+    return data
+  }
+
+  const actualizarDeuda = async (id, datos) => {
+    const { data, error } = await supabase.from('deudas').update(datos).eq('id', id).select().single()
+    if (error) throw error
+    setDeudas(prev => prev.map(d => d.id === id ? data : d))
+    return data
+  }
+
+  const eliminarDeuda = async (id) => {
+    const { error } = await supabase.from('deudas').delete().eq('id', id)
+    if (error) throw error
+    setDeudas(prev => prev.filter(d => d.id !== id))
+  }
+
+  /* Cobrar una deuda (todo o un abono): crea el ingreso ese día y suma el abono.
+     `abono` va en la moneda de la deuda; `pago` es lo que entró (monto, moneda, método, tasa). */
+  const pagarDeuda = async (deuda, { abono, pago, fecha }) => {
+    await agregarIngreso({
+      cliente_id: deuda.cliente_id, cliente_nombre: deuda.cliente_nombre,
+      fecha, concepto: `Pago de deuda · ${deuda.concepto || 'Servicio'}`,
+      monto: pago.monto, moneda: pago.moneda, metodo_pago: pago.metodo_pago,
+      tasa_bcv: pago.tasa_bcv || null,
+      notas: `Deuda del ${deuda.fecha.split('-').reverse().join('/')}`,
+    })
+    const abonado = Math.round((Number(deuda.abonado || 0) + Number(abono)) * 100) / 100
+    const saldada = abonado >= Number(deuda.monto) - 0.009
+    return actualizarDeuda(deuda.id, { abonado: Math.min(abonado, Number(deuda.monto)), pagada: saldada, fecha_pago: saldada ? fecha : null })
+  }
+
   // ── Citas ──────────────────────────────────────────────────
   const agregarCita = async (datos) => {
     const { data, error } = await supabase.from('citas').insert({ ...datos, user_id: userId }).select().single()
@@ -166,8 +210,9 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{
-      clientes, ingresos, citas, egresos,
+      clientes, ingresos, citas, egresos, deudas, deudasDisponible,
       loading, error,
+      agregarDeuda, actualizarDeuda, eliminarDeuda, pagarDeuda,
       agregarCliente, actualizarCliente, eliminarCliente,
       agregarIngreso, actualizarIngreso, eliminarIngreso,
       agregarCita, actualizarCita, eliminarCita,

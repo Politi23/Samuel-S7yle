@@ -6,6 +6,7 @@ import { Plus, DollarSign, ChevronLeft, ChevronRight, Edit2, Trash2, FileText, B
 import { useToast } from '../context/ToastContext'
 import SemanaIngresos from '../components/SemanaIngresos'
 import { aUsd } from '../lib/semana'
+import { porCliente, totalPendienteUsd } from '../lib/deudas'
 import PageHeader from '../components/PageHeader'
 import { hoyVE } from '../lib/fecha'
 
@@ -116,7 +117,7 @@ function formatFecha(isoStr) {
 }
 
 export default function Ingresos() {
-  const { ingresos, eliminarIngreso } = useApp()
+  const { ingresos, deudas, eliminarIngreso } = useApp()
   const { data: bcv } = useBcv()
   const tasaHoy = bcv?.eur ?? null
   const navigate = useNavigate()
@@ -292,6 +293,15 @@ export default function Ingresos() {
             ))}
           </dl>
         </section>
+
+        {/* Por cobrar */}
+        {porCliente(deudas, tasaHoy).length > 0 && (
+          <button onClick={() => navigate('/deudas')}
+                  className="glass-card w-full flex items-center justify-between gap-3 text-left active:opacity-80" style={{ padding: '14px 16px' }}>
+            <span className="text-white/75 text-sm font-semibold">Por cobrar · {porCliente(deudas, tasaHoy).length} {porCliente(deudas, tasaHoy).length === 1 ? 'cliente' : 'clientes'}</span>
+            <span className="text-red-300 text-sm font-extrabold">${totalPendienteUsd(deudas, tasaHoy).toFixed(2)} →</span>
+          </button>
+        )}
 
         {/* Esta semana: siempre la de hoy, no sigue al selector de mes */}
         <SemanaIngresos ingresos={ingresos} hoyStr={hoyStr} tasaRespaldo={tasaHoy} />
