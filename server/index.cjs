@@ -1,5 +1,4 @@
 const express = require('express');
-const { getTasas } = require('./bcv.cjs');
 
 const app = express();
 const PORT = 3001;
@@ -39,17 +38,12 @@ app.use((req, res, next) => {
 });
 
 // ── Rutas ─────────────────────────────────────────────────────────────────────
-app.get('/api/bcv/tasas', rateLimit(60 * 1000, 30), async (req, res) => {
-  try {
-    const force = req.query.force === '1';
-    const data = await getTasas(force);
-    res.json(data);
-  } catch (err) {
-    console.error('[BCV]', err.message);
-    res.status(502).json({ error: 'No se pudo conectar con el BCV' });
-  }
+// La misma función que corre en Vercel
+app.get('/api/tasa', rateLimit(60 * 1000, 30), async (req, res) => {
+  const { default: tasa } = await import('../api/tasa.js');
+  await tasa(req, res);
 });
 
 app.listen(PORT, () => {
-  console.log(`Servidor BCV corriendo en http://localhost:${PORT}`);
+  console.log(`Servidor local corriendo en http://localhost:${PORT}`);
 });

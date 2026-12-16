@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa } from '../hooks/useTasa'
 import { useToast } from '../context/ToastContext'
 import PageHeader from '../components/PageHeader'
 import { hoyVE } from '../lib/fecha'
@@ -51,7 +51,7 @@ function FormCobro({ deuda, tasaHoy, onCobrar, onCancelar }) {
     e.preventDefault()
     const n = Number(monto)
     if (!n || n <= 0) { setError('Pon cuánto te pagó'); return }
-    if (abono === null) { setError('No hay tasa del BCV para convertir; cobra en la misma moneda de la deuda'); return }
+    if (abono === null) { setError('No hay tasa de Binance para convertir; cobra en la misma moneda de la deuda'); return }
     if (abono > falta + 0.01) { setError(`Eso es más de lo que debe (${formatoMonto(falta, deuda.moneda)})`); return }
     setGuardando(true)
     try {
@@ -116,8 +116,8 @@ export default function Deudas() {
   const toast = useToast()
   const [params] = useSearchParams()
   const { deudas, deudasDisponible, clientes, pagarDeuda, eliminarDeuda } = useApp()
-  const { data: bcv } = useBcv()
-  const tasaHoy = bcv?.eur ?? null
+  const { tasa } = useTasa()
+  const tasaHoy = tasa?.dolar ?? null
   const soloCliente = params.get('cliente')
   const [cobrando, setCobrando] = useState(null)   // id de la deuda que se está cobrando
   const [borrando, setBorrando] = useState(null)   // id de la deuda que pide confirmación

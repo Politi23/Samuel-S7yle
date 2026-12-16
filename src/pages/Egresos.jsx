@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa } from '../hooks/useTasa'
 import { Plus, ArrowDownCircle, ChevronLeft, ChevronRight, Edit2, Trash2, FileText, Home, Scissors } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import PageHeader from '../components/PageHeader'
@@ -58,7 +58,7 @@ function exportarPDF(filtrados, tab, mes, anio, totalUSD, totalBs) {
 
 export default function Egresos() {
   const { egresos, ingresos, eliminarEgreso } = useApp()
-  const { data: bcv } = useBcv()
+  const { tasa } = useTasa()
   const navigate = useNavigate()
   const toast = useToast()
   const hoyStr = hoyVE()
@@ -68,7 +68,7 @@ export default function Egresos() {
   const [eliminando, setEliminando] = useState(false)
   const [tab, setTab] = useState('todo')
 
-  const tasaHoy = bcv?.eur ?? null
+  const tasaHoy = tasa?.dolar ?? null
 
   const irAnterior = () => { if (mes === 0) { setMes(11); setAnio(a => a-1) } else setMes(m => m-1) }
   const irSiguiente = () => { if (mes === 11) { setMes(0); setAnio(a => a+1) } else setMes(m => m+1) }

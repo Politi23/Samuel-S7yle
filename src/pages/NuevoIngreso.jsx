@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa, horaTasa } from '../hooks/useTasa'
 import { useToast } from '../context/ToastContext'
 import { Save, Search, Plus, X } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
@@ -18,7 +18,7 @@ export default function NuevoIngreso() {
   const [searchParams] = useSearchParams()
   const { id: editId } = useParams()
   const { clientes, ingresos, agregarIngreso, actualizarIngreso, agregarDeuda, deudasDisponible } = useApp()
-  const { data: bcv } = useBcv()
+  const { tasa } = useTasa()
   const clienteParam = searchParams.get('cliente') || ''
   const esEdicion = !!editId
   const ingresoExistente = esEdicion ? ingresos.find(i => i.id === editId) : null
@@ -117,7 +117,12 @@ export default function NuevoIngreso() {
     ? clientes.filter(c => { const q = busqueda.toLowerCase(); return c.nombre.toLowerCase().includes(q) || c.apellido.toLowerCase().includes(q) || (c.telefono||'').includes(q) }).slice(0, 8)
     : recientes
 
-  const tasaEur = bcv?.eur ?? null
+  // Al editar, un cobro conserva la tasa con la que se registró
+  const tasaPropia = Number(ingresoExistente?.tasa_bcv) || null
+  const tasaBs = tasaPropia ?? tasa?.dolar ?? null
+  const textoTasa = tasaBs && (tasaPropia
+    ? `Tasa de este cobro: ${parseFloat(tasaBs.toFixed(4))}`
+    : `Tasa Binance: ${parseFloat(tasaBs.toFixed(4))}${tasa?.guardada ? ` (${horaTasa(tasa)})` : ''}`)
   const monto1 = Number(form.monto)
   const monto2 = Number(pago2.monto)
   const esBs = form.moneda === 'Bs'
@@ -128,11 +133,11 @@ export default function NuevoIngreso() {
   const soloUsd2 = METODOS_USD.includes(pago2.metodo)
   const mostrarConvBs = !esBs && metodoBs && monto1 > 0
   const mostrarConvBs2 = pago2Activo && !esBs2 && metodoBs2 && monto2 > 0
-  const montoBsAuto = tasaEur ? (monto1 * tasaEur).toFixed(2) : null
-  const montoBs2Auto = tasaEur ? (monto2 * tasaEur).toFixed(2) : null
-  const montoEur = esBs && tasaEur && monto1 > 0 ? (monto1 / tasaEur).toFixed(2) : null
-  const monto1EnUSD = esBs && tasaEur ? monto1 / tasaEur : monto1
-  const monto2EnUSD = pago2Activo && esBs2 && tasaEur ? monto2 / tasaEur : monto2
+  const montoBsAuto = tasaBs ? (monto1 * tasaBs).toFixed(2) : null
+  const montoBs2Auto = tasaBs ? (monto2 * tasaBs).toFixed(2) : null
+  const montoEnUsd = esBs && tasaBs && monto1 > 0 ? (monto1 / tasaBs).toFixed(2) : null
+  const monto1EnUSD = esBs && tasaBs ? monto1 / tasaBs : monto1
+  const monto2EnUSD = pago2Activo && esBs2 && tasaBs ? monto2 / tasaBs : monto2
   const totalUSD = pago2Activo ? (monto1EnUSD + monto2EnUSD).toFixed(2) : null
 
   const toggleServicio = (s) => {
@@ -161,8 +166,8 @@ export default function NuevoIngreso() {
     let montoFinal, monedaFinal, metodoPagoFinal, involucraBS
 
     if (pago2Activo) {
-      const m1usd = esBs && tasaEur ? monto1 / tasaEur : monto1
-      const m2usd = esBs2 && tasaEur ? monto2 / tasaEur : monto2
+      const m1usd = esBs && tasaBs ? monto1 / tasaBs : monto1
+      const m2usd = esBs2 && tasaBs ? monto2 / tasaBs : monto2
       montoFinal = m1usd + m2usd
       monedaFinal = 'USD'
       metodoPagoFinal = `${form.metodo_pago} + ${pago2.metodo}`
@@ -179,7 +184,7 @@ export default function NuevoIngreso() {
       fecha: form.fecha, concepto,
       monto: montoFinal, moneda: monedaFinal,
       metodo_pago: metodoPagoFinal, notas: form.notas.trim(),
-      tasa_bcv: involucraBS && tasaEur ? tasaEur : null
+      tasa_bcv: involucraBS && tasaBs ? tasaBs : null
     }
 
     // Pagó una parte: lo que falta (en la misma moneda del pago) queda como deuda
@@ -197,7 +202,7 @@ export default function NuevoIngreso() {
         await agregarDeuda({
           cliente_id: form.cliente_id, cliente_nombre: form.cliente_nombre,
           fecha: form.fecha, concepto, monto: monto1, moneda: form.moneda,
-          tasa_bcv: esBs && tasaEur ? tasaEur : null, notas: form.notas.trim(),
+          tasa_bcv: esBs && tasaBs ? tasaBs : null, notas: form.notas.trim(),
         })
         toast(`Anotado: ${nombreCorto} debe ${formatoMonto(monto1, form.moneda)}`, 'success')
         volver()
@@ -206,7 +211,7 @@ export default function NuevoIngreso() {
         await agregarDeuda({
           cliente_id: form.cliente_id, cliente_nombre: form.cliente_nombre,
           fecha: form.fecha, concepto, monto: restante, moneda: monedaFinal,
-          tasa_bcv: monedaFinal === 'Bs' && tasaEur ? tasaEur : null, notas: 'Pagó una parte',
+          tasa_bcv: monedaFinal === 'Bs' && tasaBs ? tasaBs : null, notas: 'Pagó una parte',
         })
         toast(`Cobro registrado · ${nombreCorto} quedó debiendo ${formatoMonto(restante, monedaFinal)}`, 'success')
         volver()
@@ -397,7 +402,7 @@ export default function NuevoIngreso() {
                           onClick={() => { setBsPersonalizado(v => !v); setMontoBsCustom(montoBsAuto || '') }}
                           className="text-xs font-semibold"
                           style={{color: bsPersonalizado ? 'rgba(226,201,138,1)' : 'rgba(255,255,255,0.40)'}}>
-                    {bsPersonalizado ? 'Usar BCV' : 'Personalizar'}
+                    {bsPersonalizado ? 'Usar Binance' : 'Personalizar'}
                   </button>
                 </div>
                 {bsPersonalizado ? (
@@ -406,10 +411,10 @@ export default function NuevoIngreso() {
                          onChange={e => setMontoBsCustom(e.target.value)} />
                 ) : (
                   <div className="flex items-end justify-between">
-                    {tasaEur ? (
+                    {tasaBs ? (
                       <>
                         <p className="text-amber-200 text-sm font-bold">Bs {montoBsAuto}</p>
-                        <p className="text-white/35 text-xs">Tasa EUR: {parseFloat(tasaEur.toFixed(4))}</p>
+                        <p className="text-white/35 text-xs">{textoTasa}</p>
                       </>
                     ) : (
                       <p className="text-white/40 text-xs">Sin tasa disponible</p>
@@ -422,12 +427,12 @@ export default function NuevoIngreso() {
             {esBs && monto1 > 0 && !pago2Activo && (
               <div className="mt-2 rounded-2xl px-3 py-2.5 flex items-center justify-between"
                    style={{background:'rgba(124,192,147,0.10)', border:'1px solid rgba(124,192,147,0.20)'}}>
-                <span className="text-emerald-300/70 text-xs">Equivalente EUR</span>
+                <span className="text-emerald-300/70 text-xs">Equivalente en $</span>
                 <div className="text-right">
-                  {tasaEur ? (
+                  {tasaBs ? (
                     <>
-                      <p className="text-emerald-300 text-sm font-bold">€{montoEur}</p>
-                      <p className="text-white/35 text-xs">Tasa EUR: Bs {parseFloat(tasaEur.toFixed(4))}</p>
+                      <p className="text-emerald-300 text-sm font-bold">${montoEnUsd}</p>
+                      <p className="text-white/35 text-xs">{textoTasa}</p>
                     </>
                   ) : <p className="text-white/40 text-xs">Sin tasa disponible</p>}
                 </div>
@@ -484,7 +489,7 @@ export default function NuevoIngreso() {
                               onClick={() => { setBs2Personalizado(v => !v); setMontoBs2Custom(montoBs2Auto || '') }}
                               className="text-xs font-semibold"
                               style={{color: bs2Personalizado ? 'rgba(226,201,138,1)' : 'rgba(255,255,255,0.40)'}}>
-                        {bs2Personalizado ? 'Usar BCV' : 'Personalizar'}
+                        {bs2Personalizado ? 'Usar Binance' : 'Personalizar'}
                       </button>
                     </div>
                     {bs2Personalizado ? (
@@ -493,10 +498,10 @@ export default function NuevoIngreso() {
                              onChange={e => setMontoBs2Custom(e.target.value)} />
                     ) : (
                       <div className="flex items-end justify-between">
-                        {tasaEur ? (
+                        {tasaBs ? (
                           <>
                             <p className="text-amber-200 text-sm font-bold">Bs {montoBs2Auto}</p>
-                            <p className="text-white/35 text-xs">Tasa EUR: {parseFloat(tasaEur.toFixed(4))}</p>
+                            <p className="text-white/35 text-xs">{textoTasa}</p>
                           </>
                         ) : (
                           <p className="text-white/40 text-xs">Sin tasa disponible</p>

@@ -1,16 +1,11 @@
 import { useState } from 'react'
 import { RefreshCw, ArrowLeftRight } from 'lucide-react'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa, horaTasa } from '../hooks/useTasa'
 import PageHeader from '../components/PageHeader'
 
 function formatBs(valor) {
   if (!valor && valor !== 0) return '—'
-  return valor.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
-}
-
-function formatHora(isoStr) {
-  if (!isoStr) return ''
-  return new Date(isoStr).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Caracas' })
+  return valor.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const MONEDAS = [
@@ -20,7 +15,7 @@ const MONEDAS = [
 ]
 
 export default function Tasa() {
-  const { data, loading, error, refetch } = useBcv()
+  const { tasa, loading, error, refetch } = useTasa()
   const [monto, setMonto]     = useState('')
   const [desde, setDesde]     = useState('usd')
   const [hacia, setHacia]     = useState('bs')
@@ -29,8 +24,9 @@ export default function Tasa() {
 
   function convertir() {
     const n = parseFloat(monto)
-    if (!n || !data) return null
-    const rates = { usd: data.usd, eur: data.eur, bs: 1 }
+    if (!n || !tasa) return null
+    const rates = { usd: tasa.dolar, eur: tasa.euro, bs: 1 }
+    if (!rates[desde] || !rates[hacia]) return null
     const enBs     = desde === 'bs' ? n : n * rates[desde]
     const resultado = hacia === 'bs' ? enBs : enBs / rates[hacia]
     return resultado
@@ -43,9 +39,9 @@ export default function Tasa() {
   return (
     <div className="min-h-screen">
       <PageHeader
-        title="Tasa BCV"
+        title="Tasa Binance"
         action={
-          <button onClick={refetch} disabled={loading} className="glass-btn-icon w-10 h-10 flex items-center justify-center">
+          <button onClick={refetch} disabled={loading} aria-label="Actualizar tasa" className="glass-btn-icon w-10 h-10 flex items-center justify-center">
             <RefreshCw size={17} className={`text-white ${loading ? 'animate-spin' : ''}`} />
           </button>
         }
@@ -53,14 +49,8 @@ export default function Tasa() {
 
       <div className="px-4 pt-4 pb-6 space-y-4">
 
-        {data?.fecha && (
-          <p className="text-center text-white/40 text-xs">
-            Fecha valor: {data.fecha}
-          </p>
-        )}
-
-        {/* Tasas oficiales */}
-        {loading && !data ? (
+        {/* Tasa del momento */}
+        {loading && !tasa ? (
           <div className="grid grid-cols-2 gap-3">
             {[0, 1].map(i => (
               <div key={i} className="glass-card text-center py-6 animate-pulse">
@@ -69,7 +59,7 @@ export default function Tasa() {
               </div>
             ))}
           </div>
-        ) : error && !data ? (
+        ) : error && !tasa ? (
           <div className="glass-card text-center py-8">
             <p className="text-red-400/80 text-sm">No se pudo obtener la tasa</p>
             <p className="text-white/30 text-xs mt-1">{error}</p>
@@ -77,32 +67,32 @@ export default function Tasa() {
               Reintentar
             </button>
           </div>
-        ) : data && (
+        ) : tasa && (
           <div className="grid grid-cols-2 gap-3">
             <div className="glass-card text-center py-5"
                  style={{background:'rgba(124,192,147,0.10)', border:'1px solid rgba(124,192,147,0.22)'}}>
               <p className="text-xs text-emerald-300/65 font-semibold mb-2">1 USD</p>
-              <p className="text-2xl font-bold text-emerald-300">{formatBs(data.usd)}</p>
+              <p className="text-2xl font-bold text-emerald-300">{formatBs(tasa.dolar)}</p>
               <p className="text-emerald-300/45 text-xs mt-1">bolívares</p>
             </div>
             <div className="glass-card text-center py-5"
                  style={{background:'rgba(226,201,138,0.10)', border:'1px solid rgba(226,201,138,0.22)'}}>
               <p className="text-xs text-amber-300/65 font-semibold mb-2">1 EUR</p>
-              <p className="text-2xl font-bold text-amber-300">{formatBs(data.eur)}</p>
+              <p className="text-2xl font-bold text-amber-300">{formatBs(tasa.euro)}</p>
               <p className="text-amber-300/45 text-xs mt-1">bolívares</p>
             </div>
           </div>
         )}
 
-        {data && (
-          <p className="text-white/55 text-[10px] text-center -mt-2">
-            {data.stale ? '⚠ Datos desactualizados · ' : data.cached ? 'En caché · ' : 'Actualizado · '}
-            {formatHora(data.fetchedAt)}
+        {tasa && (
+          <p className="text-white/55 text-xs text-center -mt-1">
+            {tasa.guardada && !loading ? 'Sin conexión con Binance, última tasa: ' : 'Precio del dólar en Binance P2P · '}
+            {horaTasa(tasa)}
           </p>
         )}
 
         {/* Accesos rápidos */}
-        {data && (
+        {tasa && (
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => { setDesde('usd'); setHacia('bs') }}
                     className="py-2.5 rounded-2xl text-xs font-semibold transition-all"
@@ -112,7 +102,7 @@ export default function Tasa() {
                       color: '#9fd3ae'
                     }}>
               USD → Bs
-              {data.usd && <span className="block text-[10px] opacity-60 mt-0.5">1 USD = {formatBs(data.usd)} Bs</span>}
+              {tasa.dolar && <span className="block text-[10px] opacity-60 mt-0.5">1 USD = {formatBs(tasa.dolar)} Bs</span>}
             </button>
             <button onClick={() => { setDesde('eur'); setHacia('bs') }}
                     className="py-2.5 rounded-2xl text-xs font-semibold transition-all"
@@ -122,7 +112,7 @@ export default function Tasa() {
                       color: '#e2c98a'
                     }}>
               EUR → Bs
-              {data.eur && <span className="block text-[10px] opacity-60 mt-0.5">1 EUR = {formatBs(data.eur)} Bs</span>}
+              {tasa.euro && <span className="block text-[10px] opacity-60 mt-0.5">1 EUR = {formatBs(tasa.euro)} Bs</span>}
             </button>
             <button onClick={() => { setDesde('bs'); setHacia('usd') }}
                     className="py-2.5 rounded-2xl text-xs font-semibold transition-all"
@@ -199,8 +189,8 @@ export default function Tasa() {
 
           <div className="rounded-2xl px-4 py-5 text-center"
                style={{background:'rgba(255,255,255,0.07)', border:'1px solid rgba(255,255,255,0.12)'}}>
-            {!data ? (
-              <p className="text-white/30 text-sm">Esperando tasa del BCV…</p>
+            {!tasa ? (
+              <p className="text-white/30 text-sm">Esperando la tasa de Binance…</p>
             ) : !monto || parseFloat(monto) === 0 ? (
               <p className="text-white/30 text-sm">Ingresa un monto</p>
             ) : resultado !== null ? (

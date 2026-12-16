@@ -14,7 +14,7 @@ export function sumarDias(iso, n) {
 /* 0 = lunes … 6 = domingo */
 const diaDeLaSemana = (iso) => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7
 
-/* Total en USD: USD directo + Bs a la tasa EUR guardada en cada cobro
+/* Total en USD: USD directo + Bs a la tasa guardada en cada cobro
    (o a `tasaRespaldo` si el cobro no tiene tasa) */
 export function aUsd(lista, tasaRespaldo = null) {
   return lista.reduce((a, i) => {

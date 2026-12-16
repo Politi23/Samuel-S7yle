@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa } from '../hooks/useTasa'
 import { useNavigate } from 'react-router-dom'
 import { Users, Clock, Plus, ChevronRight, LogOut, UserPlus, CalendarDays, AlertTriangle, Search, X, BarChart2, CheckCircle2, Gift, HandCoins } from 'lucide-react'
 import { hoyVE, toFechaVE, ahoraVE } from '../lib/fecha'
@@ -24,7 +24,7 @@ const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto'
 export default function Dashboard() {
   const { clientes, ingresos, citas, egresos, deudas, agregarCita } = useApp()
   const { logout } = useAuth()
-  const { data: bcv } = useBcv()
+  const { tasa } = useTasa()
   const navigate = useNavigate()
 
   const hoyStr = hoyVE()
@@ -32,7 +32,7 @@ export default function Dashboard() {
   const mes = mes0 - 1
   const mesStr = hoyStr.slice(0, 7)
   const anioStr = hoyStr.slice(0, 4)
-  const tasaHoy = bcv?.eur ?? null
+  const tasaHoy = tasa?.dolar ?? null
   const porCobrar = { total: totalPendienteUsd(deudas, tasaHoy), clientes: porCliente(deudas, tasaHoy).length }
   const hoyDate = new Date(hoyStr + 'T12:00')
 
@@ -211,7 +211,7 @@ export default function Dashboard() {
             <>
               <span className="text-white/25" aria-hidden="true">·</span>
               <button onClick={() => navigate('/tasa')} className="inline-flex items-center gap-1 font-semibold">
-                <span className="text-amber-300">BCV €</span>
+                <span className="text-amber-300">Binance</span>
                 <span className="text-white/85">{parseFloat(tasaHoy.toFixed(2))} Bs</span>
               </button>
             </>
@@ -410,7 +410,7 @@ export default function Dashboard() {
               </span>
             )}
           </div>
-          <p className="text-white/45 text-[11px] mt-1.5">USD + Bs a la tasa EUR del día de cada cobro</p>
+          <p className="text-white/45 text-[11px] mt-1.5">USD + Bs a la tasa del día de cada cobro</p>
 
           <dl className="mt-4 text-sm">
             {[

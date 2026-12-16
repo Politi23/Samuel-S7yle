@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa } from '../hooks/useTasa'
 import { Plus, DollarSign, ChevronLeft, ChevronRight, Edit2, Trash2, FileText, BookOpen, ChevronDown, ChevronUp } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import SemanaIngresos from '../components/SemanaIngresos'
@@ -15,7 +15,7 @@ const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto'
 function exportarPDF(filtrados, mes, anio, totalUSD, totalBs, totalEnUsd) {
   const filas = filtrados.map(i => {
     const t = Number(i.tasa_bcv)
-    const usdEq = i.moneda === 'Bs' && t ? `≈€${(Number(i.monto)/t).toFixed(2)}` : ''
+    const usdEq = i.moneda === 'Bs' && t ? `≈$${(Number(i.monto)/t).toFixed(2)}` : ''
     return `
       <tr>
         <td>${i.fecha ? i.fecha.split('-').reverse().join('/') : ''}</td>
@@ -79,7 +79,7 @@ function exportarPDFAnual(ingresosAnio, anio, tasaHoy) {
 
     const filas = del_mes.sort((a, b) => a.fecha.localeCompare(b.fecha)).map(i => {
       const tRow = Number(i.tasa_bcv) || tasaHoy
-      const eq = i.moneda === 'Bs' && tRow ? `≈€${(Number(i.monto)/tRow).toFixed(2)}` : ''
+      const eq = i.moneda === 'Bs' && tRow ? `≈$${(Number(i.monto)/tRow).toFixed(2)}` : ''
       return `<tr><td>${i.fecha.split('-').reverse().join('/')}</td><td>${i.cliente_nombre}</td><td>${i.concepto}</td><td>${i.metodo_pago}</td><td style="text-align:right;font-weight:600">${i.moneda==='USD'?'$':'Bs.'}${Number(i.monto).toFixed(2)}</td><td style="text-align:right;color:#6b7280">${eq}</td></tr>`
     }).join('')
 
@@ -118,8 +118,8 @@ function formatFecha(isoStr) {
 
 export default function Ingresos() {
   const { ingresos, deudas, eliminarIngreso } = useApp()
-  const { data: bcv } = useBcv()
-  const tasaHoy = bcv?.eur ?? null
+  const { tasa } = useTasa()
+  const tasaHoy = tasa?.dolar ?? null
   const navigate = useNavigate()
   const toast = useToast()
   const hoyStr = hoyVE()
@@ -280,7 +280,7 @@ export default function Ingresos() {
           ) : (
             <p className="text-white/45 text-xs mt-2">Sin cobros en {etiquetaPrevia} para comparar</p>
           )}
-          <p className="text-white/45 text-[11px] mt-1">USD + Bs a la tasa EUR del día de cada cobro</p>
+          <p className="text-white/45 text-[11px] mt-1">USD + Bs a la tasa del día de cada cobro</p>
           <dl className="mt-4 text-sm">
             {[
               ['Cobrado en USD', `$${usdDirecto.toFixed(2)}`, 'text-emerald-300'],
@@ -446,7 +446,7 @@ export default function Ingresos() {
                     <p className="text-white font-semibold truncate">{i.cliente_nombre}</p>
                     <p className="text-white/60 text-sm truncate">{i.concepto}</p>
                     <p className="text-white/45 text-xs mt-0.5">{formatFecha(i.fecha)}{i.metodo_pago ? ` · ${i.metodo_pago}` : ''}</p>
-                    {i.moneda === 'Bs' && (() => { const t = Number(i.tasa_bcv) || tasaHoy; return t ? <p className="text-amber-300/70 text-xs">Tasa EUR {parseFloat(t.toFixed(4))} · ≈€{(Number(i.monto)/t).toFixed(2)}</p> : null })()}
+                    {i.moneda === 'Bs' && (() => { const t = Number(i.tasa_bcv) || tasaHoy; return t ? <p className="text-amber-300/70 text-xs">Tasa {parseFloat(t.toFixed(4))} · ≈${(Number(i.monto)/t).toFixed(2)}</p> : null })()}
                     {i.notas ? <p className="text-white/45 text-xs truncate">{i.notas}</p> : null}
                   </div>
                   <div className="text-right flex-shrink-0">

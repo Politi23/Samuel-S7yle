@@ -6,7 +6,7 @@ const redondear = (n) => Math.round(n * 100) / 100
 /* Lo que todavía debe, en la moneda de la deuda */
 export const saldo = (d) => redondear(Math.max(0, Number(d.monto) - Number(d.abonado || 0)))
 
-/* Un monto pasado a USD (los Bs a la tasa EUR guardada o, si no hay, a la de hoy) */
+/* Un monto pasado a USD (los Bs a la tasa guardada o, si no hay, a la de hoy) */
 export function enUsd(monto, moneda, tasa, tasaHoy) {
   if (moneda === 'USD') return Number(monto)
   const t = Number(tasa) || tasaHoy

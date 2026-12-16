@@ -1,5 +1,5 @@
 import { useApp } from '../context/AppContext'
-import { useBcv } from '../hooks/useBcv'
+import { useTasa } from '../hooks/useTasa'
 import { TrendingUp, Users, CalendarDays, DollarSign, Award, Star } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
@@ -11,8 +11,8 @@ const DIAS   = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']
 export default function Estadisticas() {
   const { clientes, ingresos, citas } = useApp()
   const navigate = useNavigate()
-  const { data: bcv } = useBcv()
-  const tasaHoy = bcv?.eur ?? null
+  const { tasa } = useTasa()
+  const tasaHoy = tasa?.dolar ?? null
 
   const hoyStr = hoyVE()
   const [anioActualNum, mesActualNum] = hoyStr.split('-').map(Number)
