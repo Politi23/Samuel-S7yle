@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext'
 import PageHeader from '../components/PageHeader'
 import { esEgresoPersonal } from './NuevoEgreso'
 import { hoyVE } from '../lib/fecha'
+import { enUsd } from '../lib/deudas'
 
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -90,10 +91,7 @@ export default function Egresos() {
     const t = Number(i.tasa_bcv)
     return t ? a + Number(i.monto) / t : a
   }, 0)
-  const totalEgresosMesUsd = egresosMes.reduce((a, e) => {
-    if (e.moneda === 'USD') return a + Number(e.monto)
-    return tasaHoy ? a + Number(e.monto) / tasaHoy : a
-  }, 0)
+  const totalEgresosMesUsd = egresosMes.reduce((a, e) => a + enUsd(e.monto, e.moneda, e.tasa_bcv, tasaHoy), 0)
   const balance = totalIngresosMesUsd - totalEgresosMesUsd
   const balancePositivo = balance >= 0
 
@@ -213,6 +211,9 @@ export default function Egresos() {
                       <p className="text-white font-semibold truncate">{e.categoria}</p>
                       {!personal && e.descripcion && <p className="text-white/60 text-sm truncate">{e.descripcion}</p>}
                       <p className="text-white/45 text-xs mt-0.5">{formatFecha(e.fecha)}</p>
+                      {e.moneda === 'Bs' && Number(e.tasa_bcv) > 0 && (
+                        <p className="text-amber-300/70 text-xs">Tasa {parseFloat(Number(e.tasa_bcv).toFixed(4))} · ≈${(Number(e.monto) / Number(e.tasa_bcv)).toFixed(2)}</p>
+                      )}
                       {e.notas && <p className="text-white/45 text-xs truncate">{e.notas}</p>}
                     </div>
                     <div className="text-right flex-shrink-0">

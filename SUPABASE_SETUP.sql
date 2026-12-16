@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS egresos (
   descripcion TEXT,
   monto       NUMERIC NOT NULL,
   moneda      TEXT NOT NULL DEFAULT 'USD',
+  tasa_bcv    NUMERIC,
   notas       TEXT,
   created_at  TIMESTAMPTZ DEFAULT now()
 );

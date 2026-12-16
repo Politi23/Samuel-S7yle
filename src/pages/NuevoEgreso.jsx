@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useToast } from '../context/ToastContext'
+import { useTasa, horaTasa } from '../hooks/useTasa'
 import { Save, Scissors, Home } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { hoyVE } from '../lib/fecha'
@@ -30,6 +31,11 @@ export default function NuevoEgreso() {
   const [searchParams] = useSearchParams()
   const esEdicion = !!editId
   const egresoExistente = esEdicion ? egresos.find(e => e.id === editId) : null
+
+  // Al editar, un egreso conserva la tasa con la que se registró
+  const { tasa } = useTasa()
+  const tasaPropia = Number(egresoExistente?.tasa_bcv) || null
+  const tasaBs = tasaPropia ?? tasa?.dolar ?? null
 
   const [tipo, setTipo] = useState(() => searchParams.get('tipo') === 'personal' ? 'personal' : 'barberia')
   const [guardando, setGuardando] = useState(false)
@@ -78,6 +84,7 @@ export default function NuevoEgreso() {
       descripcion: tipo === 'barberia' ? form.descripcion.trim() : '',
       monto: Number(form.monto),
       moneda: form.moneda,
+      tasa_bcv: form.moneda === 'Bs' ? tasaBs : null,
       notas: form.notas.trim(),
     }
     setGuardando(true)
@@ -167,6 +174,17 @@ export default function NuevoEgreso() {
                      placeholder="0.00" value={form.monto} onChange={e => set('monto', e.target.value)} />
             </div>
             {errores.monto && <p className="text-red-400 text-xs mt-1">{errores.monto}</p>}
+            {form.moneda === 'Bs' && Number(form.monto) > 0 && (
+              <p className="text-white/55 text-xs mt-2">
+                {tasaBs ? (
+                  <>
+                    Son <span className="text-amber-200 font-bold">${(Number(form.monto) / tasaBs).toFixed(2)}</span>
+                    {' · '}{tasaPropia ? 'Tasa de este egreso' : 'Tasa Binance'}: {parseFloat(tasaBs.toFixed(4))}
+                    {!tasaPropia && tasa?.guardada ? ` (${horaTasa(tasa)})` : ''}
+                  </>
+                ) : 'Sin tasa disponible'}
+              </p>
+            )}
           </div>
 
           <div>

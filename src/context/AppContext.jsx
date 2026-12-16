@@ -4,6 +4,16 @@ import { sincronizarHorario } from '../lib/sincronizarHorario'
 
 const AppContext = createContext()
 
+// Guarda un egreso con su tasa. Si todavía no existe la columna (falta correr
+// SUPABASE_EGRESOS_TASA.sql), lo guarda sin ella para no perder el registro.
+async function guardarEgreso(datos, consulta) {
+  const res = await consulta(datos)
+  if (res.error?.code !== 'PGRST204' || !('tasa_bcv' in datos)) return res
+  const sinTasa = { ...datos }
+  delete sinTasa.tasa_bcv
+  return consulta(sinTasa)
+}
+
 export function AppProvider({ children }) {
   const [clientes,  setClientes]  = useState([])
   const [ingresos,  setIngresos]  = useState([])
@@ -190,14 +200,14 @@ export function AppProvider({ children }) {
 
   // ── Egresos ────────────────────────────────────────────────
   const agregarEgreso = async (datos) => {
-    const { data, error } = await supabase.from('egresos').insert({ ...datos, user_id: userId }).select().single()
+    const { data, error } = await guardarEgreso(datos, d => supabase.from('egresos').insert({ ...d, user_id: userId }).select().single())
     if (error) throw error
     setEgresos(prev => [data, ...prev])
     return data
   }
 
   const actualizarEgreso = async (id, datos) => {
-    const { data, error } = await supabase.from('egresos').update(datos).eq('id', id).select().single()
+    const { data, error } = await guardarEgreso(datos, d => supabase.from('egresos').update(d).eq('id', id).select().single())
     if (error) throw error
     setEgresos(prev => prev.map(e => e.id === id ? data : e))
   }

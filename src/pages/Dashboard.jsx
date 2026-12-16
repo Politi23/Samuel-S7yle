@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { Users, Clock, Plus, ChevronRight, LogOut, UserPlus, CalendarDays, AlertTriangle, Search, X, BarChart2, CheckCircle2, Gift, HandCoins } from 'lucide-react'
 import { hoyVE, toFechaVE, ahoraVE } from '../lib/fecha'
 import Logo from '../components/Logo'
-import { porCliente, totalPendienteUsd } from '../lib/deudas'
+import { porCliente, totalPendienteUsd, enUsd } from '../lib/deudas'
 import SemanaIngresos from '../components/SemanaIngresos'
 import { cumpleanosProximos, cuandoCumple } from '../lib/cumpleanos'
 
@@ -114,9 +114,7 @@ export default function Dashboard() {
   const totalBsanio  = ingresosAnio.filter(i => i.moneda === 'Bs').reduce((a, i) => a + Number(i.monto), 0)
 
   const egresosMes = egresos.filter(esMes)
-  const totalEgresosUSD    = egresosMes.filter(e => e.moneda === 'USD').reduce((a, e) => a + Number(e.monto), 0)
-  const totalEgresosBs     = egresosMes.filter(e => e.moneda === 'Bs').reduce((a, e) => a + Number(e.monto), 0)
-  const totalEgresosEnUsd  = totalEgresosUSD + (tasaHoy ? totalEgresosBs / tasaHoy : 0)
+  const totalEgresosEnUsd  = egresosMes.reduce((a, e) => a + enUsd(e.monto, e.moneda, e.tasa_bcv, tasaHoy), 0)
 
   const totalMesUsd = ingresosMes.reduce((a, i) => {
     if (i.moneda === 'USD') return a + Number(i.monto)
